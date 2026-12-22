@@ -1,0 +1,48 @@
+name: Build APK v0.7.1 (red x5 + blue bubbles)
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+    paths:
+      - '.github/workflows/build-v071.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore embedded v0.7.1 project
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import base64, hashlib, io, os, pathlib, zipfile
+          # This is the fixed v0.7.1 source ZIP, embedded so no repository
+          # ZIP or other project files have to be uploaded.
+          encoded = """
+          UEsDBBQAAAAIAABGll1BWY1PAQMAAM4GAAAfAAAALmdpdGh1Yi93b3JrZmxvd3MvYnVpbGQtYXBrLnltbI1VbW/UOBD+vr9iFFXw5Zz0
+          7Q7OqyIWFQ4OQVFpEVJVrZxkdtetY+f8UkC0/52xs5tNetC7T0nGz8zzzIsnWjTI4UWQqoaZrq2R9PzwdmI0nwB8MfZ6ocyXeS1dK3y1
+          isY2uPQEKK3Q1Qodh4usEVJnvwE9nUebXSagUnOL/wR0nk9atI10ThrtondltEftydeiqCdXpkzmMirpotugHSMdEMqgfWD7h/nuYTrx
+          skETPGukDj7SH+wmOzG3rnMGYBBcPBOVj5wFCa2uyev5zeEvEA59aNmVuBFbDNVA+hXvvwCoFN7KMkQfDh6bYKUenEd/doPWpfPHe08e
+          93Q6FfvcIbQWpXZeKIXbun88ftvHcStUikMp3Kq3UUE43A6oXH19lO18n70/Pj15czx/ffLuJWfbb4o3Pz05OeOsCM4WylRCFUqWhegI
+          C/K/u8sGAbFaGcjOndTLoSoOOwT9N3BIfJQg8OwZZDt/vTl7ff5i/vL9p1/7bMT9t59cwMUFsAUBCFq0SviFsY3bpMEOft+85lfCZvDo
+          EbCva3SaJ+aNUa44oAHKdwshWr+fweXlFPwKh63baDylmZUWU+6w4QPi6MYTUjgQFkGoOL3foG9mPspYORyFb4QWS7RHnbaqqZXUuFZH
+          NHRPilLq2Jc1Mhu5R0CX2uYYbm/h+1o152itsZx/GA7XNhZo42Fhgq6zKeBX6WFvCncjgr9nn2ZdN2ms+o/5/t788x+HNFq96S4bimCM
+          WObWGN9lFi1rBZD1/Zpu+0Xeg8ZMu8YMc13Iyf20/3f/Jz8r2IOzcG8fLK2oFRbjtdAZH1oMHWJw9Z/mf96/+2dRUI2VjBBAvaT+j+93
+          vPFJtyvoO++v/yZCt6prLMMyLeqRcyeBqq8NqwU2xMFF23LhHDalwuPodn8dtcqIehRrvBZDAjBhvVyQ7aESdBE/NoRls+ANeyVsg5bd
+          7OZP8j025KDfgyBnIHldYwrazW2gtEV7XaT86K1l6S0n22gjxAQXUqFjaaA5pNGf/ABQSwMEFAAAAAgA0UWWXSRW++Q2AAAANwAAAAoA
+          AAAuZ2l0aWdub3JlDcTBDYBACATA/5bCA2pCIQZdcxdO+9d5jB7twTRoRbqBY3fq7DGzn8oFEdveYhhE6+b/eS18UEsDBBQAAAAIAABG
+          ll1+DPb3FjYAAH+MAAAJAAAAUkVBRE1FLm1knX3bchzXseU7vqLiOCYMwH3hRZRk4gkCQQoWScAAaEnnidVd1d1ldle1q6oBwqGH8zQf
+          MDNf6C+ZXCsz997VgI4nJsKmSKC7al9yZ65cedl/yG42edtnp7u+yd7m7aZss3/91//Jftzl92WVlUXVV02dHd49m3w3eX50cHBaF21T
+          FVnX7Np5mW3b5u/lvM/uq36V5dm7qv9xN8tO5/hWl9037ZfFurnP5OHLsi7bvC/lU0U52y2z06ufJtntquoy+V9eZ+XXbdlWm7Lu83XW
+          zduyrMezvCuLbFWu5VfZommzXVdmTb1+yO5XZSvPkmFv5KFFtl3nD3iQfHBT9fKTSXbR4wd108srF1VddauyGGV92eHz181s3XzNZk3P
+          DxZNqR/dNEW1eMj6VekfybfbUVbVnKYMq9r23Shry7zIlvmmzDblpmkfMhlbX67LbdPqA6u6l+nO+86Gi/XBQ+um3cj8+mY3X+kkMZXa
+          X4bVqPlBmW25bJtdXUwODv7wh+znVd7rr+frXVEWBwfj7GPeV3dlts7ropvn2zLz3Zk39aJa7mS9sXv6nlHW5XdYqbZcyNrV8xLLXmSy
+          QfKxWjbk7U/ZNLu9Pr34KP+9OTvFf95c3Jxd/u38Wv76/vz0Gj86/XR7mV18fHP+i/zj59Pbsx/9h2en7+WvV6efbs7lv+fv3smf+rOb
+          28srjKpvm3U3kaGfiXzIVst4PoiQ5VcqR3G0mcyn37XlKJvJEqzlc009Lsq7SoTuPcabXZ5djziB07lMpatm1brqH0TOOnyPL3kjj55T
+          PDA32dqSX9ApbnbrvtquK5Gsouz15a/l7SKKkLTZeldm86qd79a5/GvX95BofL2V5319xd+tS8rCvFnW1T9Lec68wu7GR3fZ4dcXk+ej
+          TP58McrKfj45GlGKy1qeuxzMS2akwlCXZQFZxdvu5FBQIGX7IRc9viWS2FfrtZyZqhMRqzYbLKII4EM2KyE5IvIUsUn2scn6NpeZu0Ti
+          ZGJxTrOXz56NOxm8vKUoF7kMWs5JuS6yvoIeoMw2W3xB5oTB5cXfd12PI6rjzLO7ShZ+LSJY1SX3N69klWT5y34qciZ/WXEWHz68vrnB
+          W398mLUioNyLQxVFrOdm16usLqq260+yRS6zm+XzL1Ad5bpa8i16eKararkan/9ylS3aXdXLevq3xzhro0x+ZX/r5EjOZf/HvcgUByJr
+          IaqgXvIDHAYX49Kn2TdQP3i4LHy36/gwUSq+UG1ef5Gvix7xJ3IQsgAd9MIm/5rNRVZwngo7fzIM+XC9lNVsy3/sqrbkCi6qtWwIH6Ha
